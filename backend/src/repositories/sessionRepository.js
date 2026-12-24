@@ -1,10 +1,33 @@
 import { randomUUID } from "node:crypto";
-import { databaseEnabled, query } from "../db/index.js";
+import { databaseEnabled, pool, query } from "../db/index.js";
 
 const memory = new Map();
 const copy = (value) => structuredClone(value);
 
-export async function createSession(scenario) {
+async function transaction(write) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await write(client);
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+async function insertTurns(client, id, turns) {
+  await client.query(
+    `INSERT INTO turns (session_id, role, content, coaching)
+     SELECT $1, item->>'role', item->>'content', item->'coaching'
+     FROM jsonb_array_elements($2::jsonb) WITH ORDINALITY AS t(item, pos) ORDER BY pos`,
+    [id, JSON.stringify(turns)],
+  );
+}
+
+export async function createSession(scenario, prefix) {
   const id = randomUUID();
   const now = new Date().toISOString();
   const session = {
@@ -12,24 +35,23 @@ export async function createSession(scenario) {
     scenarioId: scenario.id,
     scenarioTitle: scenario.title,
     status: "active",
-    trustScore: 48,
+    trustScore: (prefix || []).reduce((score, turn) =>
+      Math.max(0, Math.min(100, score + (turn.coaching?.trustDelta || 0))), 48),
     startedAt: now,
     endedAt: null,
     safetyStopped: false,
-    turns: [{ role: "margaret", content: scenario.opening, createdAt: now }],
+    turns: prefix || [{ role: "margaret", content: scenario.opening, createdAt: now }],
     feedback: null,
   };
   if (databaseEnabled) {
-    await query(
-      "INSERT INTO sessions (id, scenario_id, scenario_title, status, trust_score) VALUES ($1, $2, $3, $4, $5)",
-      [id, scenario.id, scenario.title, session.status, session.trustScore],
-    );
-    await query(
-      "INSERT INTO turns (session_id, role, content) VALUES ($1, $2, $3)",
-      [id, "margaret", scenario.opening],
-    );
-  }
-  memory.set(id, session);
+    await transaction(async client => {
+      await client.query(
+        "INSERT INTO sessions (id, scenario_id, scenario_title, status, trust_score) VALUES ($1, $2, $3, $4, $5)",
+        [id, scenario.id, scenario.title, session.status, session.trustScore],
+      );
+      await insertTurns(client, id, session.turns);
+    });
+  } else memory.set(id, session);
   return copy(session);
 }
 
@@ -46,6 +68,7 @@ function mapSession(row, turns = [], feedback = null) {
     turns: turns.map((turn) => ({
       role: turn.role,
       content: turn.content,
+      coaching: turn.coaching,
       createdAt: turn.created_at,
     })),
     feedback,
@@ -62,6 +85,7 @@ function mapFeedback(row) {
     summary: row.summary,
     strengths: row.strengths,
     suggestions: row.suggestions,
+    skills: row.skills,
   };
 }
 
@@ -71,7 +95,7 @@ export async function getSession(id) {
   if (!result.rows[0]) return null;
   const [turnResult, feedbackResult] = await Promise.all([
     query(
-      "SELECT role, content, created_at FROM turns WHERE session_id = $1 ORDER BY created_at, id",
+      "SELECT role, content, coaching, created_at FROM turns WHERE session_id = $1 ORDER BY created_at, id",
       [id],
     ),
     query("SELECT * FROM feedback WHERE session_id = $1", [id]),
@@ -83,62 +107,46 @@ export async function getSession(id) {
   );
 }
 
-export async function appendTurn(id, role, content) {
+export async function saveExchange(session, message, result) {
   const createdAt = new Date().toISOString();
+  const student = { role: "student", content: message, createdAt };
+  const reply = result.stopped
+    ? { role: "system", content: "Simulation stopped. Please speak with your trainer now.", createdAt }
+    : { role: "margaret", content: result.reply, createdAt, coaching: {
+        strategy: result.strategy, mood: result.mood, explanation: result.explanation, trustDelta: result.trustDelta,
+      } };
+  const updated = {
+    ...session, turns: [...session.turns, student, reply],
+    trustScore: Math.max(0, Math.min(100, session.trustScore + (result.trustDelta || 0))),
+    ...(result.stopped && { status: "distress_stopped", safetyStopped: true, endedAt: createdAt }),
+  };
   if (databaseEnabled) {
-    await query(
-      "INSERT INTO turns (session_id, role, content) VALUES ($1, $2, $3)",
-      [id, role, content],
-    );
-  }
-  const session = memory.get(id);
-  if (session) session.turns.push({ role, content, createdAt });
-  return { role, content, createdAt };
+    await transaction(async client => {
+      await insertTurns(client, session.id, [student, reply]);
+      await client.query(
+        "UPDATE sessions SET status = $2, trust_score = $3, ended_at = $4, safety_stopped = $5 WHERE id = $1",
+        [session.id, updated.status, updated.trustScore, updated.endedAt, updated.safetyStopped],
+      );
+    });
+  } else memory.set(session.id, updated);
+  return updated;
 }
 
-export async function updateSession(id, values) {
-  const current = await getSession(id);
-  if (!current) return null;
-  const updated = { ...current, ...values };
+export async function finishSession(session, feedback) {
+  const endedAt = new Date().toISOString();
+  const completed = { ...session, feedback, endedAt, status: "completed" };
   if (databaseEnabled) {
-    await query(
-      "UPDATE sessions SET status = $2, trust_score = $3, ended_at = $4, safety_stopped = $5 WHERE id = $1",
-      [
-        id,
-        updated.status,
-        updated.trustScore,
-        updated.endedAt,
-        updated.safetyStopped,
-      ],
-    );
-  }
-  memory.set(id, updated);
-  return copy(updated);
-}
-
-export async function saveFeedback(id, feedback) {
-  if (databaseEnabled) {
-    await query(
-      `INSERT INTO feedback (session_id, overall_score, communication_score, consent_score, dignity_score, summary, strengths, suggestions)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb)
-       ON CONFLICT (session_id) DO UPDATE SET overall_score = EXCLUDED.overall_score,
-       communication_score = EXCLUDED.communication_score, consent_score = EXCLUDED.consent_score,
-       dignity_score = EXCLUDED.dignity_score, summary = EXCLUDED.summary,
-       strengths = EXCLUDED.strengths, suggestions = EXCLUDED.suggestions`,
-      [
-        id,
-        feedback.overallScore,
-        feedback.communicationScore,
-        feedback.consentScore,
-        feedback.dignityScore,
-        feedback.summary,
-        JSON.stringify(feedback.strengths),
-        JSON.stringify(feedback.suggestions),
-      ],
-    );
-  }
-  const session = memory.get(id);
-  if (session) session.feedback = feedback;
+    await transaction(async client => {
+      await client.query(
+        `INSERT INTO feedback (session_id, overall_score, communication_score, consent_score, dignity_score, summary, strengths, suggestions, skills)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb)`,
+        [session.id, feedback.overallScore, feedback.communicationScore, feedback.consentScore, feedback.dignityScore,
+          feedback.summary, JSON.stringify(feedback.strengths), JSON.stringify(feedback.suggestions), JSON.stringify(feedback.skills)],
+      );
+      await client.query("UPDATE sessions SET status = 'completed', ended_at = $2 WHERE id = $1", [session.id, endedAt]);
+    });
+  } else memory.set(session.id, completed);
+  return completed;
 }
 
 export async function listSessions(limit = 12) {

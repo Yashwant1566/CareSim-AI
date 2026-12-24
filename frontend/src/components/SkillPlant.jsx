@@ -10,7 +10,7 @@ export default function SkillPlant({ skill, score, index, paused, reducedMotion 
   const plantRef = useRef(null)
   const stemRef = useRef(null)
   const leafRefs = useRef([])
-  const height = plantHeight(score)
+  const height = plantHeight(score ?? 0)
   const top = 152 - height
   useLayoutEffect(() => {
     const root = plantRef.current
@@ -34,7 +34,7 @@ export default function SkillPlant({ skill, score, index, paused, reducedMotion 
 
   return <article className={`skill-plant-card plant-kind-${index}`} ref={plantRef}>
     <div className="plant-card-heading"><span className="plant-index">{String(index + 1).padStart(2, '0')}</span><div><h2>{skill.label}</h2><p>{skill.note}</p></div></div>
-    <div className="plant-visual"><svg viewBox="0 0 220 190" role="img" aria-label={`${skill.label}, practice growth ${score} percent`}>
+    <div className="plant-visual"><svg viewBox="0 0 220 190" role="img" aria-label={`${skill.label}, practice growth ${score==null?'not measured':score+' percent'}`}>
       <path className="plant-ground" d="M28 166h164" />
       <path ref={stemRef} className="plant-stem" d={`M110 158 C${index % 2 ? 92 : 128} 123 ${index % 2 ? 122 : 97} ${top + 19} 110 ${top}`} />
       <path className="plant-leaf plant-leaf-left" ref={(node) => { leafRefs.current[0] = node }} d={`M108 ${top + 48} C82 ${top + 44} 67 ${top + 25} 69 ${top + 13} C89 ${top + 11} 104 ${top + 26} 108 ${top + 48}Z`} />
@@ -43,7 +43,7 @@ export default function SkillPlant({ skill, score, index, paused, reducedMotion 
       <path className="plant-pot" d="M81 160h58l-8 22H89l-8-22Z" />
       <path className="plant-pot-rim" d="M76 158h68v6H76z" />
     </svg><span className="growth-orbit" aria-hidden="true" /></div>
-    <div className="plant-value"><strong>{score}</strong><span>/ 100</span><div className="plant-progress-line"><i style={{ width: `${score}%` }} /></div></div>
-    <p className="plant-caption">Practice growth <span>·</span> still becoming</p>
+    {score==null?<small>Awaiting practice</small>:<div className="plant-value"><strong>{score}</strong><span>/ 100</span><div className="plant-progress-line"><i style={{ width: `${score}%` }} /></div></div>
+    }
   </article>
 }

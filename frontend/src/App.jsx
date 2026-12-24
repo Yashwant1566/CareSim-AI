@@ -1,48 +1,48 @@
-import { useCallback, useEffect, useState } from 'react'
-import { AnimatePresence } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'framer-motion'
 import Landing from './Landing.jsx'
-import WaitingRoom from './WaitingRoom.jsx'
 import Session from './components/Session.jsx'
-import DoorTransition from './components/DoorTransition.jsx'
 import Review from './Review.jsx'
 import Progress from './Progress.jsx'
-import { skillLabels } from './data/mockData.js'
-import './styles.css'
+import { clients } from './data/mockData.js'
+import '@fontsource-variable/dm-sans'
+import '@fontsource-variable/fraunces/standard.css'
+import '@fontsource-variable/fraunces/standard-italic.css'
+import './care.css'
 
 export default function App() {
-  const [view, setView] = useState('landing')
+  const [view, setView] = useState('home')
   const [paused, setPaused] = useState(false)
-  const [reducedMotion, setReducedMotion] = useState(false)
-  const [selectedClient, setSelectedClient] = useState(null)
-  const [doorOpen, setDoorOpen] = useState(false)
-  const [priorResponses, setPriorResponses] = useState([])
-  const [sessionKey, setSessionKey] = useState(0)
-  const [sessionResult, setSessionResult] = useState(null)
-  const togglePaused = useCallback(() => setPaused((value) => !value), [])
-  useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const update = () => setReducedMotion(query.matches)
-    update()
-    query.addEventListener?.('change', update)
-    return () => query.removeEventListener?.('change', update)
-  }, [])
-  const selectClient = useCallback((client) => { setSelectedClient(client); setPriorResponses([]); setSessionResult(null); setDoorOpen(true) }, [])
-  const finishDoor = useCallback(() => { setDoorOpen(false); setView('session') }, [])
-  const replayMoment = (index) => {
-    setPriorResponses(sessionResult.responses.slice(0, index))
-    setSessionKey((value) => value + 1)
+  const [client, setClient] = useState(clients[0])
+  const [result, setResult] = useState(null)
+  const [replay, setReplay] = useState(null)
+  const reduce=useReducedMotion()
+  const still=paused || reduce
+  const common={paused,still,toggle:()=>setPaused(p=>!p),home:()=>setView('home'),progress:()=>setView('progress')}
+  function start(selected=clients[0]) {
+    setClient(selected)
+    setReplay(null)
     setView('session')
   }
-  const progressSkills = sessionResult?.skills ?? Object.fromEntries(skillLabels.map((skill) => [skill.key, skill.seed]))
-
-  return <div className={`app-shell ${paused ? 'app-motion-paused' : ''}`}>
-    <AnimatePresence mode="wait">
-      {view === 'landing' && <Landing key="landing" onEnter={() => setView('waiting')} paused={paused} reducedMotion={reducedMotion} onTogglePaused={togglePaused} />}
-      {view === 'waiting' && <WaitingRoom key="waiting" onSelectClient={selectClient} onBack={() => setView('landing')} onProgress={() => setView('progress')} paused={paused} onTogglePaused={togglePaused} />}
-      {view === 'session' && selectedClient && <Session key={`${sessionKey}-${selectedClient.id}`} client={selectedClient} priorResponses={priorResponses} initialNotes={sessionResult?.notes || ''} onLeave={() => setView('waiting')} onFinish={(result) => { setSessionResult(result); setView('review') }} paused={paused} reducedMotion={reducedMotion} onTogglePaused={togglePaused} />}
-      {view === 'review' && sessionResult && <Review key="review" result={sessionResult} onWaiting={() => setView('waiting')} onProgress={() => setView('progress')} onReplay={replayMoment} paused={paused} reducedMotion={reducedMotion} onTogglePaused={togglePaused} />}
-      {view === 'progress' && <Progress key="progress" skills={progressSkills} hasSession={Boolean(sessionResult)} onWaiting={() => setView('waiting')} onReview={() => setView('review')} paused={paused} reducedMotion={reducedMotion} onTogglePaused={togglePaused} />}
-    </AnimatePresence>
-    <DoorTransition open={doorOpen} paused={paused} reducedMotion={reducedMotion} onComplete={finishDoor} />
-  </div>
+  useEffect(()=>{
+    window.scrollTo(0,0)
+    document.querySelector('main')?.focus({preventScroll:true})
+  },[view])
+  return <MotionConfig reducedMotion={still?'always':'never'}>
+    <div className={'care '+(still?'still':'')}>
+      <AnimatePresence mode="popLayout">
+        <motion.main key={view} tabIndex={-1} initial={still?false:{opacity:0}} animate={{opacity:1}} exit={{opacity:0,pointerEvents:'none'}} transition={{duration:still?0:.42}}>
+          {view==='home' && <Landing {...common} start={start}/>}
+          {view==='session' && <Session {...common} client={client}
+            priorResponses={replay===null?[]:result.responses.slice(0,replay)}
+            replaySessionId={replay===null?undefined:result.sessionId}
+            initialNotes={replay===null?'':result.notes}
+            onFinish={data=>{setResult(data);setView('review')}}/>}
+          {view==='review' && <Review {...common} result={result} restart={()=>start(result.client)}
+            onReplay={index=>{setClient(result.client);setReplay(index);setView('session')}}/>}
+          {view==='progress' && <Progress {...common} result={result} review={()=>setView('review')} start={()=>start()}/>}
+        </motion.main>
+      </AnimatePresence>
+    </div>
+  </MotionConfig>
 }

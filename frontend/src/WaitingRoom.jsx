@@ -1,41 +1,44 @@
-import { ArrowRight, ArrowUpRight, BookOpen, CircleHelp, DoorOpen, Flower2 } from 'lucide-react'
+import { ArrowRight, ArrowUpRight, BookOpen, CircleHelp, DoorOpen, Flower2, Sparkles } from 'lucide-react'
 import { motion } from 'framer-motion'
 import ClientPortrait from './components/ClientPortrait.jsx'
 import { clients } from './data/mockData.js'
 
 export default function WaitingRoom({ onSelectClient, onBack, onProgress, paused, onTogglePaused }) {
-  return (
-    <motion.main className="waiting-room page-enter" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: .32 }}>
-      <header className="room-header">
-        <button className="wordmark room-wordmark" onClick={onBack}><span className="wordmark-icon"><Flower2 size={18} /></span><span>THE PRACTICE ROOM</span></button>
-        <nav className="room-nav" aria-label="Practice navigation">
-          <span className="nav-active">Waiting room</span>
-          <button onClick={onProgress}>Progress <ArrowUpRight size={13} /></button>
-          <button className="animation-toggle" onClick={onTogglePaused} aria-pressed={paused} title={paused ? 'Resume animations' : 'Pause animations'}>{paused ? 'Resume motion' : 'Pause motion'}</button>
-        </nav>
-      </header>
+  return <motion.main className="spatial-waiting-room" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: .48, ease: [.2, .75, .25, 1] }}>
+    <header className="spatial-header">
+      <button className="spatial-wordmark" onClick={onBack}><span className="wordmark-glyph"><Flower2 size={18} /></span><span>THE PRACTICE ROOM</span></button>
+      <nav aria-label="Practice navigation"><span className="spatial-nav-current"><i /> Waiting room</span><button onClick={onProgress}>Progress <ArrowUpRight size={14} /></button><button className="spatial-motion-button" onClick={onTogglePaused} aria-pressed={paused}>{paused ? 'Resume motion' : 'Pause motion'}</button></nav>
+    </header>
 
-      <section className="waiting-intro" aria-labelledby="waiting-title">
-        <div className="waiting-intro-copy"><span className="eyebrow">WAITING ROOM · 03 PEOPLE HERE</span><h1 id="waiting-title">Choose a person<br /><em>to meet.</em></h1><p>Each conversation starts in its own place. You can follow what matters to them, one response at a time.</p></div>
-        <div className="room-note"><span className="room-note-mark"><BookOpen size={20} /></span><div><strong>Take a breath before you begin.</strong><p>You don’t need a perfect question. A little curiosity is enough.</p></div><span className="room-note-index">NOTE 01</span></div>
-        <span className="intro-thread-mark" aria-hidden="true">01 <i /> CHOOSE A STORY</span>
-      </section>
+    <section className="spatial-waiting-intro" aria-labelledby="waiting-title">
+      <div className="spatial-intro-copy"><span className="spatial-kicker"><i /> A ROOM FOR PRACTICE <span>01 / 03</span></span><h1 id="waiting-title">Someone is<br /><em>waiting to be heard.</em></h1><p>Choose a fictional client. Listen to the whole story. There is no script to get right.</p></div>
+      <aside className="spatial-orientation-note"><span className="orientation-icon"><BookOpen size={19} /></span><div><span>BEFORE YOU BEGIN</span><strong>Presence before answers.</strong><p>Speak naturally. Margaret will respond to your words and remember what you have talked about.</p></div><i className="orientation-orbit" /></aside>
+      <div className="spatial-room-coordinate"><span>SESSION SPACE</span><i /><span>LISTEN / RESPOND</span></div>
+    </section>
 
-      <section className="client-collection" aria-label="Fictional clients">
-        {clients.map((client, index) => <motion.a className={`client-card client-${client.color}`} key={client.id} href={`#meet-${client.id}`} onClick={(event) => { event.preventDefault(); onSelectClient(client) }} whileHover={paused ? undefined : { y: -5 }} whileTap={paused ? undefined : { scale: .988 }} transition={{ duration: .18 }} aria-label={`Meet fictional client ${client.name}, age ${client.age}. ${client.openingLine}`}>
-          <span className="client-card-number">CASE {client.level} <ArrowUpRight size={14} /></span>
-          <div className="client-art-wrap"><span className="portrait-name-tag">FICTIONAL CLIENT</span><ClientPortrait client={client} /></div>
-          <div className="client-card-copy"><div className="client-heading-row"><span><h2>{client.name}</h2><span className="client-age">{client.age} · {client.pronouns}</span></span><span className={`difficulty difficulty-${client.color}`}>{client.difficulty}</span></div>
-            <blockquote>{client.openingLine}</blockquote>
-            <div className="client-concern"><span>HERE WITH</span><p>{client.concern}</p></div>
-            <span className="meet-client">Begin this conversation <ArrowRight size={15} /></span>
-          </div>
-        </motion.a>)}
-      </section>
+    <section className="spatial-client-gallery" aria-label="Fictional clients">
+      {clients.map((client, index) => <motion.a
+        className={`spatial-client-card ${client.id === 'margaret' ? 'spatial-client-featured' : 'spatial-client-secondary'} spatial-client-${client.color}`}
+        key={client.id}
+        href={`#meet-${client.id}`}
+        onClick={(event) => { event.preventDefault(); onSelectClient(client) }}
+        whileHover={paused ? undefined : { y: -5, rotateX: 1.2 }}
+        whileTap={paused ? undefined : { scale: .99 }}
+        transition={{ type: 'spring', stiffness: 240, damping: 25 }}
+        aria-label={`Meet fictional client ${client.name}, age ${client.age}. ${client.openingLine}`}
+      >
+        <span className="client-spatial-index"><span>CASE / {client.level}</span><span>FICTIONAL CLIENT</span><ArrowUpRight size={15} /></span>
+        <div className="client-spatial-art"><div className="client-art-depth client-art-depth-back" /><div className="client-art-depth client-art-depth-front" /><ClientPortrait client={client} size="card" /><span className="client-art-caption">{client.id === 'margaret' ? 'A MORNING AT HOME' : client.difficulty.toUpperCase()}</span></div>
+        <div className="client-spatial-copy">
+          <div className="client-spatial-heading"><div><h2>{client.name}</h2><span>{client.age} years <i>·</i> {client.pronouns}</span></div><span className="client-spatial-status"><i /> HERE NOW</span></div>
+          <div className="client-spatial-concern"><span>WHAT BRINGS THEM HERE</span><p>{client.concern}</p></div>
+          <blockquote>{client.openingLine}</blockquote>
+          <span className="client-spatial-action">{client.id === 'margaret' ? 'Speak with Margaret' : 'Enter conversation'} <span><ArrowRight size={17} /></span></span>
+        </div>
+      </motion.a>)}
+    </section>
 
-      <section className="room-safety"><div className="safety-rule"><span className="safety-icon"><CircleHelp size={16} /></span><p>These people and situations are fictional. This room is for skills practice, not therapy or clinical assessment.</p></div><button className="safety-link" onClick={() => window.alert('You can pause the practice and ask your supervisor at any time. You are not expected to continue a conversation that feels uncomfortable.')}>A note about practice <ArrowUpRight size={13} /></button></section>
-      <footer className="room-footer"><span>THE PRACTICE ROOM <i>·</i> A TRAINING TOOL</span><span><span className="footer-thread" />LISTEN · REFLECT · RESPOND</span></footer>
-      <div className="door-transition-preview" aria-hidden="true"><DoorOpen size={14} /><span>A room opens when you’re ready</span></div>
-    </motion.main>
-  )
+    <section className="spatial-safety-bar"><span className="safety-orbit"><CircleHelp size={17} /></span><p><strong>Fictional training tool.</strong> These conversations are for skills practice, not therapy or clinical assessment.</p><span className="safety-seal"><Sparkles size={13} /> TAKE YOUR TIME</span></section>
+    <footer className="spatial-waiting-footer"><span><DoorOpen size={14} /> THE ROOM OPENS AT YOUR PACE</span><span>LISTEN <i /> REFLECT <i /> RESPOND</span></footer>
+  </motion.main>
 }

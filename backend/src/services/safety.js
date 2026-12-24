@@ -1,4 +1,6 @@
 const distressPatterns = [
+  /\bi (?:feel|am feeling) (?:very |really )?(?:overwhelmed|panicked|panicky|unsafe|distressed)\b/i,
+  /\b(?:i cannot continue|i need to pause this practice|(?:please get|can i call) (?:my )?(?:supervisor|trainer))\b/i,
   /\b(i(?:'m| am) (?:feeling |getting |starting to )?(?:overwhelmed|distressed|anxious|panicking|panicked|unsafe|not okay|not ok))\b/i,
   /\b(i do not feel safe|i don't feel safe)\b/i,
   /\b(?:this|it) (?:is|feels) (?:too much|overwhelming|triggering|upsetting)\b/i,

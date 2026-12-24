@@ -6,7 +6,7 @@ export const scenarios = [
     description: 'Margaret has had a quiet morning and is not ready to shower yet.',
     icon: 'sunrise',
     level: 'Foundations',
-    opening: 'Oh, hello dear. I was just having my tea. Is it morning already? I don’t think I’m ready for a shower just yet.',
+    opening: "The bathroom feels so cold today. I don't think I want a shower just yet.",
   },
   {
     id: 'privacy-first',

@@ -5,15 +5,13 @@ import helmet from "helmet";
 import { databaseEnabled, initializeDatabase, pool } from "./db/index.js";
 import { getScenario, scenarios } from "./data/scenarios.js";
 import {
-  appendTurn,
+  saveExchange,
   createSession,
   getSession,
   listSessions,
-  saveFeedback,
-  updateSession,
+  finishSession,
 } from "./repositories/sessionRepository.js";
-import { enrichFeedback, respondAsMargaret } from "./services/margaret.js";
-import { buildFeedback } from "./services/scoring.js";
+import { GeminiError, reviewConversation, respondAsMargaret } from "./services/margaret.js";
 import { detectDistress } from "./services/safety.js";
 
 const app = express();
@@ -21,7 +19,10 @@ const port = Number(process.env.PORT || 3001);
 
 app.disable("x-powered-by");
 app.use(helmet());
-const allowedOrigins = ["http://localhost:5175", "http://127.0.0.1:5175"];
+const allowedOrigins = [
+  ...[5173, 5174, 5175].flatMap(port => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]),
+  ...(process.env.CLIENT_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean),
+];
 app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: "16kb" }));
 
@@ -38,7 +39,8 @@ app.get("/api/health", async (_req, res) => {
   res.json({
     status: database === "unavailable" ? "degraded" : "ok",
     database,
-    ai: process.env.GEMINI_API_KEY ? "gemini" : "local-fallback",
+    ai: process.env.GEMINI_API_KEY ? "gemini" : "unconfigured",
+    model: process.env.GEMINI_MODEL || "gemini-3.1-flash-lite",
   });
 });
 
@@ -58,7 +60,19 @@ app.post("/api/sessions", async (req, res, next) => {
       typeof req.body?.scenarioId === "string"
         ? req.body.scenarioId
         : scenarios[0].id;
-    const session = await createSession(getScenario(scenarioId));
+    let scenario = getScenario(scenarioId);
+    let prefix;
+    const { replaySessionId, beforeTurn } = req.body || {};
+    if (replaySessionId) {
+      const source = await getSession(replaySessionId);
+      if (source?.status !== "completed" || !Number.isInteger(beforeTurn) ||
+          beforeTurn < 0 || 2 * beforeTurn + 1 >= source.turns.length) {
+        return res.status(400).json({ error: "That moment is unavailable for replay." });
+      }
+      prefix = source.turns.slice(0, 2 * beforeTurn + 1);
+      scenario = getScenario(source.scenarioId);
+    }
+    const session = await createSession(scenario, prefix);
     res.status(201).json({ session });
   } catch (error) {
     next(error);
@@ -75,7 +89,29 @@ app.get("/api/sessions/:id", async (req, res, next) => {
   }
 });
 
-app.post("/api/sessions/:id/turns", async (req, res, next) => {
+// This prototype runs a single API process. Serialize turn and review writes per session.
+const busySessions = new Set();
+function exclusive(handler) {
+  return async (req, res, next) => {
+    const id = req.params.id;
+    if (busySessions.has(id)) return res.status(409).json({ error: "Please wait for the previous request to finish." });
+    busySessions.add(id);
+    try {
+      await handler(req, res, next);
+    } finally {
+      busySessions.delete(id);
+    }
+  };
+}
+
+function exchangeResponse(session) {
+  const last = session.turns.at(-1);
+  const studentTurn = session.turns.at(-2);
+  if (session.safetyStopped) return { session, studentTurn, stopped: true, trainerMessage: last.content };
+  return { session, studentTurn, margaretTurn: last, mood: last.coaching.mood, aiEnabled: true };
+}
+
+app.post("/api/sessions/:id/turns", exclusive(async (req, res, next) => {
   try {
     const message =
       typeof req.body?.message === "string" ? req.body.message.trim() : "";
@@ -91,49 +127,27 @@ app.post("/api/sessions/:id/turns", async (req, res, next) => {
         .status(409)
         .json({ error: "This session has already ended.", session });
 
-    const studentTurn = await appendTurn(session.id, "student", message);
-    if (detectDistress(message)) {
-      const trainerMessage =
-        "The simulation has stopped. Please go to your trainer now and let them know you need support. If you may be in immediate danger, contact local emergency support.";
-      await appendTurn(session.id, "system", trainerMessage);
-      const stopped = await updateSession(session.id, {
-        status: "distress_stopped",
-        safetyStopped: true,
-        endedAt: new Date().toISOString(),
-      });
-      return res.json({
-        session: stopped,
-        studentTurn,
-        stopped: true,
-        trainerMessage,
-      });
+    const expected = req.body.turnIndex;
+    const count = (session.turns.length - 1) / 2;
+    if (expected !== undefined && expected !== count) {
+      // A lost HTTP response can be retried without asking Gemini twice.
+      if (expected === count - 1 && session.turns.at(-2)?.content === message && session.turns.at(-1)?.coaching) {
+        return res.json(exchangeResponse(session));
+      }
+      return res.status(409).json({ error: "The conversation changed. Please reopen the session." });
     }
 
-    const result = await respondAsMargaret({
-      message,
-      turns: session.turns,
-      scenario: getScenario(session.scenarioId),
-    });
-    const margaretTurn = await appendTurn(session.id, "margaret", result.reply);
-    const updated = await updateSession(session.id, {
-      trustScore: Math.max(
-        0,
-        Math.min(100, session.trustScore + result.trustDelta),
-      ),
-    });
-    res.json({
-      session: updated,
-      studentTurn,
-      margaretTurn,
-      mood: result.mood,
-      aiEnabled: result.aiEnabled,
-    });
+    const result = detectDistress(message)
+      ? { stopped: true }
+      : await respondAsMargaret({ message, turns: session.turns });
+    const updated = await saveExchange(session, message, result);
+    res.json(exchangeResponse(updated));
   } catch (error) {
     next(error);
   }
-});
+}));
 
-app.post("/api/sessions/:id/end", async (req, res, next) => {
+app.post("/api/sessions/:id/end", exclusive(async (req, res, next) => {
   try {
     const session = await getSession(req.params.id);
     if (!session) return res.status(404).json({ error: "Session not found." });
@@ -146,23 +160,19 @@ app.post("/api/sessions/:id/end", async (req, res, next) => {
     if (session.status === "completed" && session.feedback)
       return res.json({ session, feedback: session.feedback });
 
-    const deterministic = buildFeedback(session.turns);
-    const feedback = await enrichFeedback(deterministic, session.turns);
-    await saveFeedback(session.id, feedback);
-    const completed = await updateSession(session.id, {
-      status: "completed",
-      endedAt: new Date().toISOString(),
-    });
-    completed.feedback = feedback;
+    if (session.turns.length < 3) return res.status(400).json({ error: "Send a message before reviewing." });
+    const feedback = await reviewConversation(session.turns);
+    const completed = await finishSession(session, feedback);
     res.json({ session: completed, feedback });
   } catch (error) {
     next(error);
   }
-});
+}));
 
 app.use((_req, res) => res.status(404).json({ error: "Not found." }));
 app.use((error, _req, res, _next) => {
-  console.error(error);
+  if (error instanceof GeminiError) return res.status(error.status).json({ error: error.message });
+  console.error("Request failed", error.code || error.name);
   res.status(500).json({ error: "Something went wrong. Please try again." });
 });
 
@@ -175,9 +185,14 @@ if (databaseEnabled) {
   }
 }
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Margaret API listening on http://localhost:${port}`);
   console.log(
-    `Storage: ${databaseEnabled ? "PostgreSQL" : "in-memory development mode"} · AI: ${process.env.GEMINI_API_KEY ? "Gemini" : "local fallback"}`,
+    `Storage: ${databaseEnabled ? "PostgreSQL" : "in-memory development mode"} · AI: ${process.env.GEMINI_API_KEY ? "Gemini" : "unconfigured"}`,
   );
+});
+server.on("error", error => {
+  console.error(error.code === "EADDRINUSE" ? `Port ${port} is already in use. Use the existing API or configure another PORT.` : error.code);
+  process.exitCode = 1;
+  pool?.end();
 });

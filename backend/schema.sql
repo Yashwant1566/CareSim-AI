@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS turns (
 );
 
 CREATE INDEX IF NOT EXISTS turns_session_created_idx ON turns(session_id, created_at);
+ALTER TABLE turns ADD COLUMN IF NOT EXISTS coaching JSONB;
 
 CREATE TABLE IF NOT EXISTS feedback (
   session_id UUID PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
@@ -30,3 +31,4 @@ CREATE TABLE IF NOT EXISTS feedback (
   suggestions JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS skills JSONB;

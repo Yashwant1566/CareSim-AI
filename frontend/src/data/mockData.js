@@ -52,13 +52,13 @@ const minaTurns = [
 
 export const clients = [
   {
-    id: 'asha', name: 'Asha Patel', age: 22, pronouns: 'she / her', concern: 'Belonging, expectations, and finding her own direction.', difficulty: 'Gentle start', level: '01', color: 'sage', openingLine: '“I keep telling people I’m fine. I just don’t know what I want anymore.”', portrait: 'asha', turns: aShaTurns,
+    id: 'margaret', name: 'Margaret Ellis', age: 82, pronouns: 'she / her', concern: 'Mild memory loss and wanting to keep control of her bathing routine.', difficulty: 'Consent & choice', level: '01', color: 'plum', portrait: 'margaret', openingLine: 'The bathroom feels so cold today. I don\'t think I want a shower just yet.',
   },
   {
-    id: 'theo', name: 'Theo Kim', age: 19, pronouns: 'he / him', concern: 'Settling into a new place and feeling at home.', difficulty: 'Building trust', level: '02', color: 'amber', openingLine: '“I’m not sure why they asked me to come. I’m doing okay, I think.”', portrait: 'theo', turns: theoTurns,
+    id: 'asha', name: 'Asha Patel', age: 22, pronouns: 'she / her', concern: 'Belonging, expectations, and finding her own direction.', difficulty: 'Gentle start', level: '02', color: 'sage', openingLine: '“I keep telling people I’m fine. I just don’t know what I want anymore.”', portrait: 'asha', turns: aShaTurns,
   },
   {
-    id: 'mina', name: 'Mina Brooks', age: 27, pronouns: 'she / they', concern: 'Returning to study and making space for her voice.', difficulty: 'Deeper listening', level: '03', color: 'plum', openingLine: '“I practised what to say, and now I can’t remember any of it.”', portrait: 'mina', turns: minaTurns,
+    id: 'theo', name: 'Theo Kim', age: 19, pronouns: 'he / him', concern: 'Settling into a new place and feeling at home.', difficulty: 'Building trust', level: '03', color: 'amber', openingLine: '“I’m not sure why they asked me to come. I’m doing okay, I think.”', portrait: 'theo', turns: theoTurns,
   },
 ]
 

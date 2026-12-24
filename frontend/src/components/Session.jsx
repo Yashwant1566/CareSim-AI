@@ -1,101 +1,127 @@
-import { useMemo, useState } from 'react'
-import { ArrowLeft, ArrowRight, CirclePause, Headphones, MessageCircle, NotebookPen, Volume2, VolumeX } from 'lucide-react'
-import { motion } from 'framer-motion'
-import CaseNotebook from './CaseNotebook.jsx'
-import ClientPortrait from './ClientPortrait.jsx'
+import { useEffect, useRef, useState } from 'react'
+import { ArrowRight, BookOpen, Captions, Headphones, Keyboard, MessagesSquare, Mic, Pause, Play, RefreshCcw, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import Room from './Room.jsx'
+import { Action, Brand, Dialog, IconButton, MotionControl } from './Controls.jsx'
 import RapportThread from './RapportThread.jsx'
-import MotionToggle from './MotionToggle.jsx'
+import VoiceMeter from './VoiceMeter.jsx'
+import useSpeechRecognition from '../hooks/useSpeechRecognition.js'
 import useSpeechSynthesis from '../hooks/useSpeechSynthesis.js'
-import { responseChoices, skillLabels, strategyNames } from '../data/mockData.js'
+import usePracticeSession from '../hooks/usePracticeSession.js'
 
-function WeaveMark({ paused, reducedMotion }) {
-  return <svg className={`completion-weave ${(paused || reducedMotion) ? 'weave-static' : ''}`} viewBox="0 0 190 90" aria-hidden="true">
-    <path className="weave-line weave-a" d="M4 12C47 72 72 72 95 12s48-60 91 0M4 30c43 60 68 60 91 0s48-60 91 0M4 48c43 60 68 60 91 0s48-60 91 0M4 66c43 60 68 60 91 0s48-60 91 0" />
-    <path className="weave-line weave-b" d="M4 12c43-60 68-60 91 0s48 60 91 0M4 30c43-60 68-60 91 0s48 60 91 0M4 48c43-60 68-60 91 0s48 60 91 0M4 66c43-60 68-60 91 0s48 60 91 0" />
-  </svg>
+function Timer({ frozen }) {
+  const [seconds,setSeconds]=useState(0)
+  useEffect(()=>{
+    if(frozen)return
+    const interval=setInterval(()=>setSeconds(n=>n+1),1000)
+    return ()=>clearInterval(interval)
+  },[frozen])
+  return <span className="timer"><i/>{[Math.floor(seconds/60),seconds%60].map(n=>String(n).padStart(2,'0')).join(':')}</span>
+}
+function Handoff({home}) {
+  return <section className="handoff" role="alert"><Headphones size={40}/><h1>Let’s pause here.</h1><p>Take a moment away from the simulation. Please speak with your trainer now and let them know you need support.</p><Action onClick={home}>Return home <ArrowRight/></Action></section>
+}
+function Records({ client, responses, notes, setNotes, tab, setTab, close, still }) {
+  const log=useRef(null)
+  useEffect(()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight},[tab,responses])
+  return <motion.aside className="records glass" aria-label="Session resources" initial={{opacity:0,x:still?0:26}} animate={{opacity:1,x:0}} exit={{opacity:0,x:still?0:26}}>
+    <div className="row">{['Transcript','Notes','Rapport'].map(t=><button key={t} aria-pressed={t===tab} onClick={()=>setTab(t)}>{t}</button>)}<IconButton label="Close panel" onClick={close}><X/></IconButton></div>
+    {tab==='Transcript' && <div className="log" ref={log}><small>{client.name}</small><p>{client.turns?.[0].clientLine??client.openingLine}</p>
+      {responses.map(r=><div key={r.turnIndex}><small>You</small><p>{r.studentText}</p><small>{client.name}</small><p>{r.reply}</p>{client.turns?.[r.turnIndex+1] && <p>{client.turns[r.turnIndex+1].clientLine}</p>}</div>)}
+    </div>}
+    {tab==='Notes' && <><strong>Case notebook</strong><p>{client.concern}</p><label>Your observations<textarea value={notes} onChange={e=>setNotes(e.target.value)} placeholder="What did you notice?" rows={7}/></label><small>Notes stay in this practice session.</small></>}
+    {tab==='Rapport' && <RapportThread entries={responses} paused={still}/>}
+  </motion.aside>
 }
 
-function SupervisorHint({ onClose, turn }) {
-  return <div className="supervisor-hint" role="dialog" aria-label="Supervisor hint">
-    <button className="hint-close" aria-label="Close supervisor hint" onClick={onClose}>×</button>
-    <span className="hint-icon"><Headphones size={17} /></span>
-    <div><span className="hint-kicker">A SUPERVISOR MIGHT ASK</span><p>What did you hear in {turn ? 'that last sentence' : 'Asha’s opening'} before deciding how to respond?</p><small>You can take a moment. There is no single right answer.</small></div>
-  </div>
-}
-
-function ChoiceCard({ choice, index, onChoose, paused, selected }) {
-  const letter = ['A', 'B', 'C'][index]
-  return <motion.button className={`choice-card choice-${choice.strategy} ${selected ? 'choice-selected' : ''}`} onClick={onChoose} disabled={paused} whileHover={paused ? undefined : { x: 3 }} whileTap={paused ? undefined : { scale: .987 }} transition={{ duration: .13 }}>
-    <span className="choice-key">{letter}</span><span className="choice-copy"><strong>{choice.title}</strong><span>{choice.text}</span></span><ArrowRight className="choice-arrow" size={16} />
-  </motion.button>
-}
-
-function TurnTranscript({ client, responses, currentIndex, onNextTurn, paused }) {
-  return <div className="transcript-list">
-    {responses.map((item, index) => {
-      const turn = client.turns[index]
-      const choice = responseChoices[index][item.choiceIndex]
-      return <article className="transcript-turn" key={`${index}-${item.choiceIndex}`}>
-        <div className="transcript-client"><span className="transcript-avatar"><ClientPortrait client={client} size="mini" /></span><div><span className="transcript-speaker">{client.name.split(' ')[0]}</span><p>{turn.clientLine}</p></div></div>
-        <div className="transcript-student"><span className="student-initial">S</span><div><span className="transcript-speaker">You <i>· {strategyNames[choice.strategy]}</i></span><p>{choice.text}</p></div><span className={`turn-outcome ${choice.strategy === 'supportive' ? 'outcome-open' : choice.strategy === 'curious' ? 'outcome-curious' : 'outcome-strained'}`}><span aria-hidden="true">{choice.strategy === 'supportive' ? '↗' : choice.strategy === 'curious' ? '↔' : '↘'}</span><span>{choice.strategy === 'supportive' ? 'Open' : choice.strategy === 'curious' ? 'Exploring' : 'Strained'}</span></span></div>
-        <div className="transcript-client transcript-response"><span className="transcript-avatar"><ClientPortrait client={client} size="mini" /></span><div><span className="transcript-speaker">{client.name.split(' ')[0]}</span><p>{turn.replies[item.choiceIndex]}</p></div></div>
-      </article>
-    })}
-    {currentIndex < client.turns.length && <article className="active-moment" id={`session-turn-${currentIndex}`}>
-      <div className="active-moment-heading"><span className="active-turn-number">{String(currentIndex + 1).padStart(2, '0')}</span><span>YOUR RESPONSE</span><i /></div>
-      <div className="current-client-line"><span className="client-quote-mark">“</span><p>{client.turns[currentIndex].clientLine}</p></div>
-      <div className="choices-heading"><span>CHOOSE A RESPONSE</span><span>There’s no perfect answer</span></div>
-      <div className="choice-list">{responseChoices[currentIndex].map((choice, index) => <ChoiceCard key={`${currentIndex}-${index}`} choice={choice} index={index} paused={paused} onChoose={() => onNextTurn(index)} />)}</div>
-    </article>}
-  </div>
-}
-
-export default function Session({ client, onLeave, onFinish, paused, reducedMotion, priorResponses = [], initialNotes = '', onTogglePaused }) {
-  const [responses, setResponses] = useState(priorResponses)
-  const [notes, setNotes] = useState(initialNotes)
-  const [hintOpen, setHintOpen] = useState(false)
-  const [mobilePanel, setMobilePanel] = useState('conversation')
-  const [speakReplies, setSpeakReplies] = useState(false)
-  const { supported: speechSupported, speak, cancel } = useSpeechSynthesis()
-  const currentIndex = responses.length
-  const complete = currentIndex >= client.turns.length
-  const rapport = useMemo(() => responses.map(({ choiceIndex }, index) => ({ strategy: responseChoices[index][choiceIndex].strategy })), [responses])
-  const skills = useMemo(() => {
-    const value = Object.fromEntries(skillLabels.map((item) => [item.key, item.seed]))
-    responses.forEach(({ choiceIndex }, index) => {
-      for (const [key, amount] of Object.entries(responseChoices[index][choiceIndex].score)) value[key] = Math.max(8, Math.min(94, value[key] + amount))
-    })
-    return value
-  }, [responses])
-
-  const choose = (choiceIndex) => {
-    if (paused || complete) return
-    if (speakReplies) speak(client.turns[currentIndex].replies[choiceIndex])
-    setResponses((prior) => [...prior, { choiceIndex }])
+export default function Session({client,initialNotes,home,paused,toggle,still,...props}) {
+  const [notes,setNotes]=useState(initialNotes)
+  const [draft,setDraft]=useState('')
+  const [typing,setTyping]=useState(false)
+  const [muted,setMuted]=useState(false)
+  const [panel,setPanel]=useState('')
+  const [modal,setModal]=useState('')
+  const draftInput=useRef(null)
+  const {supported,speak,speaking,cancel,beat,voiceError}=useSpeechSynthesis()
+  const blocked=useRef(false)
+  blocked.current=Boolean(modal || muted)
+  const {live,responses,pending,error,distressed,send,finish}=usePracticeSession({
+    ...props,client,cancel,playReply:text=>{if(!blocked.current && supported)speak(text)},
+  })
+  const mic=useSpeechRecognition(text=>{
+    setDraft(previous=>[previous.trim(),text].filter(Boolean).join(' '))
+    setTyping(true)
+  })
+  const last=responses.at(-1)
+  const complete=!live && responses.length>=client.turns.length
+  const line=client.turns?.[responses.length]?.clientLine ?? last?.reply ?? client.openingLine
+  const editing=typing || !mic.supported || Boolean(mic.error)
+  const phase=modal?'paused':mic.listening?'listening':pending?'processing':speaking?'speaking':'idle'
+  const name=client.name.split(' ')[0]
+  const status={idle:editing?'Your response':'Tap to speak',listening:'Listening…',processing:pending==='review'?'Preparing your review…':name+' is thinking…',speaking:name+' is speaking',paused:'Session paused'}
+  useEffect(()=>{if(editing && !mic.listening)draftInput.current?.focus()},[editing,mic.listening])
+  useEffect(()=>{
+    function escape(event){if(event.key==='Escape' && !modal)setPanel('')}
+    window.addEventListener('keydown',escape)
+    return ()=>window.removeEventListener('keydown',escape)
+  },[modal])
+  function pause(type){
+    cancel()
+    if(mic.listening) mic.stop()
+    setModal(type)
   }
-
-  const toggleSpeakReplies = () => {
-    if (speakReplies) cancel()
-    setSpeakReplies((value) => !value)
+  async function submit(event) {
+    event.preventDefault()
+    if(pending || mic.listening || modal || !draft.trim())return
+    if(await send(draft.trim())){setDraft('');setTyping(false)}
   }
-
-  return <motion.main className="session-page page-enter" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: reducedMotion ? 0 : .26 }}>
-    <header className="session-header"><button className="session-back" onClick={onLeave}><ArrowLeft size={15} /><span>Waiting room</span></button><div className="session-header-case"><span>THE PRACTICE ROOM</span><i>·</i><strong>{client.name}</strong></div><div className="session-header-right"><MotionToggle paused={paused} onClick={onTogglePaused} compact /><span className="fiction-tag"><i /> FICTIONAL CASE</span><span className="session-turn-count">{String(Math.min(currentIndex + 1, 5)).padStart(2, '0')} <i>/</i> 05</span></div></header>
-    <div className="session-heading"><div><span className="eyebrow">SESSION · {client.difficulty.toUpperCase()}</span><h1>Stay with the story.</h1></div><p>Notice what is said.<br />Notice what you feel.</p></div>
-    <nav className="session-mobile-tabs" aria-label="Session panels"><button className={mobilePanel === 'conversation' ? 'tab-selected' : ''} onClick={() => setMobilePanel('conversation')}><MessageCircle size={14} />Conversation</button><button className={mobilePanel === 'thread' ? 'tab-selected' : ''} onClick={() => setMobilePanel('thread')}>Rapport thread</button><button className={mobilePanel === 'notebook' ? 'tab-selected' : ''} onClick={() => setMobilePanel('notebook')}><NotebookPen size={14} />Notebook</button></nav>
-    <div className="session-workspace">
-      <aside className={`session-thread-rail mobile-${mobilePanel}`}><RapportThread entries={rapport} paused={paused} label compact /><span className="thread-rail-note">The thread can<br />change direction.</span></aside>
-      <section className={`conversation-room mobile-${mobilePanel}`} aria-label={`Counselling practice conversation with ${client.name}`}>
-        <div className="conversation-room-heading"><div className="room-client-id"><ClientPortrait client={client} size="small" /><div><strong>{client.name}</strong><span>Fictional client <i>·</i> {client.age}</span></div></div><div className="conversation-room-tools"><button type="button" className={`reply-speech-toggle ${speakReplies ? 'reply-speech-on' : ''}`} onClick={toggleSpeakReplies} disabled={!speechSupported} aria-pressed={speakReplies} title={speechSupported ? (speakReplies ? 'Female spoken replies on' : 'Turn on female spoken replies') : 'No identifiable female voice is available in this browser'}>{speakReplies ? <Volume2 size={14} /> : <VolumeX size={14} />}<span>Speak replies</span></button><span className="still-room-label"><span />PRESENT MOMENT</span></div></div>
-        <div className="conversation-scroller">
-          <TurnTranscript client={client} responses={responses} currentIndex={currentIndex} onNextTurn={choose} paused={paused} />
-          {complete && <div className="session-complete-card"><div className="complete-art"><WeaveMark paused={paused} reducedMotion={reducedMotion} /></div><span className="eyebrow">FIVE MOMENTS, ONE CONVERSATION</span><h2>You stayed with the story.</h2><p>There’s no perfect ending. There is something to notice about how you listened.</p><button className="review-next-button" onClick={() => onFinish({ client, responses, skills, notes })}>Continue to review <ArrowRight size={16} /></button></div>}
-        </div>
-        <div className="conversation-room-footer"><span><span className="footer-small-mark">✳</span> This is practice. You can pause at any time.</span><button onClick={() => setHintOpen((value) => !value)} aria-expanded={hintOpen}><CirclePause size={15} />Pause and ask supervisor</button></div>
-        {hintOpen && <SupervisorHint onClose={() => setHintOpen(false)} turn={client.turns[Math.max(0, currentIndex - 1)]} />}
-      </section>
-      <CaseNotebook client={client} turnIndex={currentIndex} note={notes} setNote={setNotes} onPause={() => setHintOpen(true)} className={mobilePanel === 'notebook' ? 'mobile-notebook' : ''} />
+  if(distressed)return <Handoff home={home}/>
+  return <section className={'simulation phase-'+phase}>
+    <Room client={client} still={still} phase={phase} mood={last?.mood} beat={beat}/>
+    <header className="topbar">
+      <Brand onClick={()=>pause('leave')}/>
+      <div className="session-title glass"><span>{client.name} · {client.age}</span><Timer frozen={Boolean(modal)}/></div>
+      <div className="tools"><MotionControl paused={paused} toggle={toggle}/><IconButton label="Pause session" onClick={()=>pause('pause')}><Pause/></IconButton>
+        <button className="end" disabled={Boolean(pending) || mic.listening} onClick={()=>responses.length ? finish(notes) : pause('leave')}>{pending==='review'?'Reviewing…':'End session'}</button></div>
+    </header>
+    <div className="access glass">
+      <IconButton label="Transcript" aria-pressed={panel==='Transcript'} onClick={()=>setPanel(panel==='Transcript'?'':'Transcript')}><MessagesSquare/></IconButton>
+      <IconButton label="Case notebook" aria-pressed={panel==='Notes'} onClick={()=>setPanel(panel==='Notes'?'':'Notes')}><BookOpen/></IconButton>
+      <IconButton label="Pause and ask supervisor" onClick={()=>pause('help')}><Headphones/></IconButton>
     </div>
-    <footer className="session-page-footer"><span>TRAINING TOOL · NOT THERAPY OR A CLINICAL ASSESSMENT</span><span>Take your time <i>·</i> There is no score to earn</span></footer>
-  </motion.main>
+    <AnimatePresence>{panel && <Records {...{client,responses,notes,setNotes,tab:panel,setTab:setPanel,still}} close={()=>setPanel('')}/>}</AnimatePresence>
+    <section className="conversation" aria-label="Voice conversation">
+      <div className="caption glass">
+        <div className="row"><small>{name} · Fictional {live?'resident':'client'}</small>
+          <IconButton label={speaking?'Stop playback':'Play latest words'} disabled={!supported||mic.listening||Boolean(pending)} onClick={()=>speaking?cancel():speak(line)}>{speaking?<Square/>:<Play/>}</IconButton>
+        </div>
+        <p aria-live="polite">{line}</p>
+      </div>
+      <form className="dock glass" onSubmit={submit}>
+        {(error||mic.error||voiceError) && <p className="warning" role="alert">{error||mic.error||voiceError}</p>}
+        {mic.listening && <p className="interim">{mic.interim||'Speak naturally. You can edit before sending.'}</p>}
+        {editing && !complete && !mic.listening && <div className="typebox">
+          <textarea ref={draftInput} aria-label={'Your reply to '+name} value={draft} maxLength={2000} rows={2} readOnly={Boolean(pending)}
+            onChange={e=>setDraft(e.target.value)} placeholder="Type or edit your response…"
+            onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing)submit(e)}}/>
+          <IconButton className="send" type="submit" label="Send response" disabled={!draft.trim()||Boolean(pending)}><Send/></IconButton>
+        </div>}
+        {complete?<Action type="button" onClick={()=>finish(notes)}>Review conversation <ArrowRight/></Action>:<>
+          <div className="instruments">
+            <IconButton label={muted?'Enable voice replies':'Mute voice replies'} disabled={!supported} aria-pressed={muted} onClick={()=>{cancel();setMuted(!muted)}}>{muted?<VolumeX/>:<Volume2/>}</IconButton>
+            <VoiceMeter listening={mic.listening} speaking={speaking} beat={beat} still={still}/>
+            <IconButton className="mic" label={mic.listening?'Stop listening':'Speak your reply'} aria-pressed={mic.listening} disabled={!mic.supported||Boolean(pending)} onClick={()=>{cancel();if(mic.listening)mic.stop();else mic.start()}}>{mic.listening?<Square fill="currentColor"/>:<Mic/>}</IconButton>
+            <VoiceMeter speaking={speaking} beat={beat} still={still}/>
+            <IconButton label={editing?'Hide keyboard':'Type response'} disabled={!mic.supported||mic.listening||Boolean(mic.error)} aria-pressed={editing} onClick={()=>setTyping(!typing)}><Keyboard/></IconButton>
+          </div>
+          <div role="status">{status[phase]}</div>
+        </>}
+      </form>
+      <small className="disclosure">{live?'Use fictional details only. Messages are sent to Gemini.':'Guided practice with a fictional client.'}</small>
+    </section>
+    {modal && <Dialog title={modal==='leave'?'Leave this session?':'Session paused'} close={()=>setModal('')}>
+      <p>{modal==='help'?live?'Margaret has the right to decline. What could you say to acknowledge her concern and leave the decision with her?':client.turns[Math.min(responses.length,4)].expertNote:modal==='leave'?'Leaving now closes the practice room without a review.':'Take a moment. You can continue when you’re ready.'}</p>
+      <div className="row"><Action onClick={()=>setModal('')}>Resume <Play size={16}/></Action>{modal==='leave'?<button onClick={home}>Leave session</button>:<button onClick={()=>setModal('help')}>Supervisor hint</button>}</div>
+    </Dialog>}
+  </section>
 }

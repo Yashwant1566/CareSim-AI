@@ -9,6 +9,7 @@ export default function ClientPortrait({ client, size = 'card' }) {
       <path className="portrait-face" d="M81 91c0-31 17-50 42-50s42 19 42 50v28c0 28-19 47-42 47s-42-19-42-47V91Z" />
       <path className="portrait-fringe" d="M79 83c2-36 19-56 45-56 25 0 43 20 45 54-13-12-19-21-22-32-11 14-31 23-68 22Z" />
       <g className="portrait-eyes"><ellipse cx="104" cy="108" rx="3.1" ry="2.5" /><ellipse cx="143" cy="108" rx="3.1" ry="2.5" /></g>
+      {client.portrait === 'margaret' && <g className="portrait-glasses" aria-hidden="true"><circle cx="104" cy="108" r="11" /><circle cx="143" cy="108" r="11" /><path d="M115 108h17m-33 0H91m63 0h8" /></g>}
       <path className="portrait-lid" d="M98 108c3-5 8-5 12 0m27 0c3-5 8-5 12 0" />
       <path className="portrait-nose" d="M123 111c-2 9-3 13 2 14" />
       <path className="portrait-mouth" d="M112 135c7 6 16 6 23 0" />

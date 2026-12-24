@@ -1,0 +1,47 @@
+.end-practice, .moment-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 15px;
+  border-radius: 22px;
+  border: 1px solid #8fae9b;
+  color: #173f45;
+  background: #f8fbf9;
+  font: 600 14px var(--body);
+  cursor: pointer;
+}
+.end-practice:not(:disabled) { background: #e9a23b; border-color: #e9a23b; }
+.end-practice:disabled, .moment-actions button:disabled { opacity: .55; cursor: default; }
+.moment-actions { display: flex; justify-content: space-between; margin-top: 20px; }
+.practice-status, .spatial-talk-console .speech-feedback { font: 400 14px/1.45 var(--body); color: #6b4a6e; }
+.practice-status { margin: 6px 12px; }
+.spatial-conversation-scroll > * { flex-shrink: 0; }
+.spatial-conversation-scroll .dialogue-message-content, .review-student-said, .practice-feedback { overflow-wrap: anywhere; }
+.thread-viewport { overflow-y: auto; max-height: min(44vh, 390px); scrollbar-width: thin; }
+.thread-viewport .thread-node-label :is(button, i) { width: 32px; height: 32px; color: #173f45; background: #eef3f1; border: 1px solid #8fae9b; font-size: 13px; }
+.practice-feedback {
+  margin: 0 auto 20px;
+  max-width: 1330px;
+  padding: clamp(16px, 2.1vw, 30px);
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+  gap: 26px;
+  border-radius: 20px;
+  background: #f9fbfa;
+  color: #173f45;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.practice-feedback h2 { font: 500 22px var(--display); color: #6b4a6e; }
+.practice-feedback ul { list-style: disc; padding-left: 18px; }
+.practice-feedback :is(p, li) { margin-top: 8px; }
+.practice-feedback dl { margin-top: 16px; display: flex; gap: 16px; flex-wrap: wrap; }
+.practice-feedback dt { font-size: 13px; }
+.practice-feedback dd { font: 500 21px var(--display); }
+.spatial-review-page :is(.review-guidance-note, .spatial-note-card, .review-student-said) p { font-size: 15px; color: #173f45; }
+@media (max-width: 900px) {
+  .practice-feedback { grid-template-columns: 1fr; gap: 18px; }
+  .end-practice { font-size: 13px; padding: 6px 10px; }
+}
