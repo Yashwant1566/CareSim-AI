@@ -11,7 +11,7 @@ export const pool = databaseEnabled
       ssl: process.env.PG_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
       max: 10,
       idleTimeoutMillis: 30_000,
-      connectionTimeoutMillis: 5_000,
+      connectionTimeoutMillis: 15_000,
     })
   : null
 

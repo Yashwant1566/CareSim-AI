@@ -1,10 +1,10 @@
-# The Practice Room
+# CareSim AI
 
 A fictional training tool for practising listening, consent and dignity. Margaret Ellis, 82, has mild memory loss and wants to choose her own bathing routine. Her live session uses Gemini, Express and PostgreSQL. Asha and Theo are separate, scripted exercises. This is not therapy or a clinical assessment.
 
 ## Run locally
 
-Use Node.js 20 or newer. Create a PostgreSQL database called `margaret`. For a new setup, copy `backend/.env.example` to `backend/.env` and enter your own `DATABASE_URL` and `GEMINI_API_KEY`. Keep secrets out of the frontend. The default model is `gemini-3.1-flash-lite`. Set `GEMINI_MODEL` to change it. Without a database URL, sessions are temporary and disappear on restart.
+Use Node.js 20 or newer. Create a PostgreSQL database called `margaret`. For a new setup, copy `backend/.env.example` to `backend/.env` and enter your own `DATABASE_URL` and `GEMINI_API_KEY`. Keep secrets out of the frontend. The default model is `gemini-3.1-flash-lite`. Set `GEMINI_MODEL` to change it. PostgreSQL is required for accounts and practice.
 
 Run the API in one terminal from the project root.
 
@@ -27,12 +27,20 @@ npm run dev
 
 Open the URL printed by Vite, normally <http://localhost:5174>. The browser uses the current hostname and API port 3001. For a different address, set `VITE_API_URL` in `frontend/.env` including the `/api` suffix, and set `CLIENT_ORIGIN` in the backend for other origins. Restart the affected server after editing environment files. Use `npm run build` inside `frontend` for a production build.
 
+## Accounts and progress
+
+Choose **Begin Simulation** to register or **Sign in** for an existing account. Use an email address and a password of 12–256 characters. The API stores salted scrypt password hashes and issues a seven-day HttpOnly cookie. **Account → Sign out** revokes the current login. Use the same hostname for Vite and Express, and set `NODE_ENV=production` with HTTPS for secure cookies in deployment.
+
+**My progress** shows your most recent skills and completed sessions. Select a session to revisit the dialogue, notes and review. Guided exercises use local estimates. Pre-account sessions are kept without an owner and excluded from account history.
+
 ## Practise with Margaret
 
+Choose **Begin Simulation** for Margaret or **Practice room** to browse the other fictional cases. The Three.js portrait reacts to listening, processing and browser speech playback. Word boundary events help time mouth movement where supported. The microphone meter uses the Web Audio API. A matching still portrait is available when WebGL is unavailable. The orbit control pauses visual motion, and the pause button pauses the session timer and opens the supervisor options.
+
 - Use fictional details only. The browser handles microphone recognition and speech playback, which depend on browser support and permissions. Speak, edit the transcript and send, or type directly. Use localhost or HTTPS for microphone access.
-- The first submission opens a server session. Gemini receives the text conversation, including previous exchanges, with each turn. Only the reply is spoken. Notebook entries stay in the current browser session.
-- Choose **End & review** after any exchange. The model reviews the whole dialogue. Scores are practice estimates. The rapport thread lets you revisit a turn and try it again in a new session with preceding exchanges preserved.
-- The API stores the transcript, coaching and review in PostgreSQL. This local prototype has no authentication. Use fictional data and keep the API private.
+- The first submission opens a server session. Gemini receives the text conversation, including previous exchanges, with each turn. Only the reply is spoken. Notes are saved with completed reviews and are excluded from Gemini requests.
+- Choose **End session** after any exchange. The model reviews the whole dialogue. Scores are practice estimates. The rapport thread lets you revisit a turn and try it again in a new session with preceding exchanges preserved.
+- The API stores your transcript, coaching and review in PostgreSQL. Use fictional case details only.
 - On a Gemini error, retry from the draft. No scripted substitute is inserted. Distress detection uses explicit phrases plus a model check and can miss ambiguous wording. A detected stop directs the student to a trainer and blocks review.
 
 ## Example checks

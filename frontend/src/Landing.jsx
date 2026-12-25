@@ -16,7 +16,7 @@ const guide=[
   [BookOpen,'Reflect on the exchange','Review specific moments, compare notes and return to a conversation to try a different approach.'],
 ]
 
-export default function Landing({ start, progress, paused, toggle, still }) {
+export default function Landing({ start, progress, paused, toggle, still, user, account, checking }) {
   const [menu,setMenu]=useState(false)
   const {supported,speak,speaking,cancel,beat,voiceError}=useSpeechSynthesis()
   const root=useRef(null)
@@ -41,14 +41,17 @@ export default function Landing({ start, progress, paused, toggle, still }) {
       <header className="topbar">
         <Brand onClick={()=>go('home')}/>
         <nav>{links}</nav>
-        <div className="tools"><MotionControl paused={paused} toggle={toggle}/><button className="glass progress-link" onClick={progress}><ChartNoAxesColumn size={18}/>My progress</button><IconButton className="menu" label="Open navigation" onClick={()=>setMenu(true)}><Menu/></IconButton></div>
+        <div className="tools"><MotionControl paused={paused} toggle={toggle}/>
+          {user && <button className="glass progress-link" onClick={progress}><ChartNoAxesColumn size={18}/>My progress</button>}
+          <button className="glass account-link" disabled={checking} onClick={()=>{cancel();account()}}>{checking?'…':user?'Account':'Sign in'}</button>
+          <IconButton className="menu" label="Open navigation" onClick={()=>setMenu(true)}><Menu/></IconButton></div>
       </header>
       <div className="intro-copy">
         <div className="eyebrow"><span className="accent-line"/>Elderly care simulation</div>
         <h1>Practise Care.<br/><em>Build Empathy.</em></h1>
         <p>Build confidence in difficult care conversations with Margaret, an AI-powered virtual resident.</p>
         <div className="intro-actions">
-          <Action still={still} onClick={()=>{cancel();start()}}>Begin Simulation <ArrowRight size={21}/></Action>
+          <Action still={still} disabled={checking} onClick={()=>{cancel();start()}}>Begin Simulation <ArrowRight size={21}/></Action>
           {supported && <button className="sample" onClick={()=>speaking?cancel():speak(margaret.openingLine)}><span>{speaking?<Square size={13} fill="currentColor"/>:<Play size={14} fill="currentColor"/>}</span>{speaking?'Stop preview':'Hear Margaret'}</button>}
         </div>
         {voiceError && <small role="alert">{voiceError}</small>}
@@ -65,13 +68,13 @@ export default function Landing({ start, progress, paused, toggle, still }) {
     </section>
     <section id="cases" className="cases wrap">
       <div className="eyebrow"><span className="accent-line"/>Practice room</div><h2>Choose a <em>conversation.</em></h2>
-      {clients.map(c=><button key={c.id} className="case" onClick={()=>start(c)}>
+      {clients.map(c=><button key={c.id} className="case" disabled={checking} onClick={()=>{cancel();start(c)}}>
         <span className="case-photo">{c===margaret?<img src="/margaret.webp" alt=""/>:<ClientPortrait client={c}/>}</span>
         <span><strong>{c.name}, {c.age}</strong><small>{c.difficulty} · {c===margaret?'Live AI':'Guided practice'}</small></span>
         <span>{c.concern}<small>{c.openingLine}</small></span><ArrowUpRight/>
       </button>)}
     </section>
     <footer className="wrap"><Brand onClick={()=>go('home')}/><span>Fictional residents for skills training. Not therapy or a clinical assessment.</span></footer>
-    {menu && <Dialog title="CareSim AI" close={()=>setMenu(false)}><nav className="menu-links">{links}<button onClick={progress}>My progress</button></nav></Dialog>}
+    {menu && <Dialog title="CareSim AI" close={()=>setMenu(false)}><nav className="menu-links">{links}<button disabled={checking} onClick={()=>{setMenu(false);progress()}}>My progress</button></nav></Dialog>}
   </div>
 }

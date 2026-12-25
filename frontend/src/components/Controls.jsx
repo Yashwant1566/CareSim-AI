@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Pause, Play, X } from 'lucide-react'
+import { Orbit, Play, X } from 'lucide-react'
 import { motion } from 'framer-motion'
 
 export function Brand({ onClick }) {
@@ -15,7 +15,7 @@ export function IconButton({ label, children, className='', ...props }) {
   return <button type="button" className={'round '+className} title={label} aria-label={label} {...props}>{children}</button>
 }
 export function MotionControl({paused,toggle}) {
-  return <IconButton label={paused?'Resume animations':'Pause animations'} aria-pressed={paused} onClick={toggle}>{paused?<Play/>:<Pause/>}</IconButton>
+  return <IconButton label={paused?'Resume animations':'Pause animations'} aria-pressed={paused} onClick={toggle}>{paused?<Play/>:<Orbit/>}</IconButton>
 }
 export function Action({ children, still, ...props }) {
   return <motion.button className="primary" whileHover={still?{}:{y:-3}} whileTap={still?{}:{scale:.965}} transition={{type:'spring',stiffness:310,damping:19}} {...props}>{children}</motion.button>

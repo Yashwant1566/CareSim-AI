@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, BookOpen, Captions, Headphones, Keyboard, MessagesSquare, Mic, Pause, Play, RefreshCcw, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
+import { ArrowRight, BookOpen, Headphones, Keyboard, MessagesSquare, Mic, Pause, Play, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Room from './Room.jsx'
 import { Action, Brand, Dialog, IconButton, MotionControl } from './Controls.jsx'
@@ -29,7 +29,7 @@ function Records({ client, responses, notes, setNotes, tab, setTab, close, still
     {tab==='Transcript' && <div className="log" ref={log}><small>{client.name}</small><p>{client.turns?.[0].clientLine??client.openingLine}</p>
       {responses.map(r=><div key={r.turnIndex}><small>You</small><p>{r.studentText}</p><small>{client.name}</small><p>{r.reply}</p>{client.turns?.[r.turnIndex+1] && <p>{client.turns[r.turnIndex+1].clientLine}</p>}</div>)}
     </div>}
-    {tab==='Notes' && <><strong>Case notebook</strong><p>{client.concern}</p><label>Your observations<textarea value={notes} onChange={e=>setNotes(e.target.value)} placeholder="What did you notice?" rows={7}/></label><small>Notes stay in this practice session.</small></>}
+    {tab==='Notes' && <><strong>Case notebook</strong><p>{client.concern}</p><label>Your observations<textarea maxLength={8000} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="What did you notice?" rows={7}/></label><small>Saved privately with your review. Use fictional details only.</small></>}
     {tab==='Rapport' && <RapportThread entries={responses} paused={still}/>}
   </motion.aside>
 }

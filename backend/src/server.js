@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { installAuth } from "./auth.js";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -6,6 +7,7 @@ import { databaseEnabled, initializeDatabase, pool } from "./db/index.js";
 import { getScenario, scenarios } from "./data/scenarios.js";
 import {
   saveExchange,
+  saveGuided,
   createSession,
   getSession,
   listSessions,
@@ -23,8 +25,8 @@ const allowedOrigins = [
   ...[5173, 5174, 5175].flatMap(port => [`http://localhost:${port}`, `http://127.0.0.1:${port}`]),
   ...(process.env.CLIENT_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean),
 ];
-app.use(cors({ origin: allowedOrigins }));
-app.use(express.json({ limit: "16kb" }));
+app.use(cors({ origin: allowedOrigins, credentials: true }));
+app.use(express.json({ limit: "128kb" }));
 
 app.get("/api/health", async (_req, res) => {
   let database = "memory";
@@ -46,9 +48,32 @@ app.get("/api/health", async (_req, res) => {
 
 app.get("/api/scenarios", (_req, res) => res.json({ scenarios }));
 
-app.get("/api/history", async (_req, res, next) => {
+installAuth(app, allowedOrigins);
+
+function fieldNotes(req) {
+  return typeof req.body?.notes === "string" ? req.body.notes : "";
+}
+
+app.post("/api/guided", async (req,res,next) => {
   try {
-    res.json({ sessions: await listSessions() });
+    const {clientId, responses, skills} = req.body || {};
+    const keys = ["questions","reflection","empathy","listening"];
+    if (!["asha","theo"].includes(clientId) || !Array.isArray(responses) ||
+        !responses.length || responses.length > 5 ||
+        !responses.every(r => typeof r?.studentText === "string" && r.studentText.trim() && r.studentText.length <= 2000) ||
+        !keys.every(k => Number.isInteger(skills?.[k]) && skills[k]>=0 && skills[k]<=100)) {
+      return res.status(400).json({error:"Invalid guided exercise."});
+    }
+    const id = await saveGuided(req.user.id, clientId, fieldNotes(req), {
+      responses: responses.map(r=>r.studentText), skills: Object.fromEntries(keys.map(k=>[k,skills[k]])),
+    });
+    res.status(201).json({id});
+  } catch(error) { next(error); }
+});
+
+app.get("/api/history", async (req, res, next) => {
+  try {
+    res.json({ sessions: await listSessions(req.user.id) });
   } catch (error) {
     next(error);
   }
@@ -64,15 +89,15 @@ app.post("/api/sessions", async (req, res, next) => {
     let prefix;
     const { replaySessionId, beforeTurn } = req.body || {};
     if (replaySessionId) {
-      const source = await getSession(replaySessionId);
-      if (source?.status !== "completed" || !Number.isInteger(beforeTurn) ||
+      const source = await getSession(req.user.id, replaySessionId);
+      if (source?.guided || source?.status !== "completed" || !Number.isInteger(beforeTurn) ||
           beforeTurn < 0 || 2 * beforeTurn + 1 >= source.turns.length) {
         return res.status(400).json({ error: "That moment is unavailable for replay." });
       }
       prefix = source.turns.slice(0, 2 * beforeTurn + 1);
       scenario = getScenario(source.scenarioId);
     }
-    const session = await createSession(scenario, prefix);
+    const session = await createSession(req.user.id, scenario, prefix);
     res.status(201).json({ session });
   } catch (error) {
     next(error);
@@ -81,7 +106,7 @@ app.post("/api/sessions", async (req, res, next) => {
 
 app.get("/api/sessions/:id", async (req, res, next) => {
   try {
-    const session = await getSession(req.params.id);
+    const session = await getSession(req.user.id, req.params.id);
     if (!session) return res.status(404).json({ error: "Session not found." });
     res.json({ session });
   } catch (error) {
@@ -120,7 +145,7 @@ app.post("/api/sessions/:id/turns", exclusive(async (req, res, next) => {
         error: "Please send a message between 1 and 2,000 characters.",
       });
     }
-    const session = await getSession(req.params.id);
+    const session = await getSession(req.user.id, req.params.id);
     if (!session) return res.status(404).json({ error: "Session not found." });
     if (session.status !== "active")
       return res
@@ -149,7 +174,7 @@ app.post("/api/sessions/:id/turns", exclusive(async (req, res, next) => {
 
 app.post("/api/sessions/:id/end", exclusive(async (req, res, next) => {
   try {
-    const session = await getSession(req.params.id);
+    const session = await getSession(req.user.id, req.params.id);
     if (!session) return res.status(404).json({ error: "Session not found." });
     if (session.status === "distress_stopped") {
       return res.status(409).json({
@@ -162,7 +187,7 @@ app.post("/api/sessions/:id/end", exclusive(async (req, res, next) => {
 
     if (session.turns.length < 3) return res.status(400).json({ error: "Send a message before reviewing." });
     const feedback = await reviewConversation(session.turns);
-    const completed = await finishSession(session, feedback);
+    const completed = await finishSession(session, feedback, fieldNotes(req));
     res.json({ session: completed, feedback });
   } catch (error) {
     next(error);
@@ -171,6 +196,7 @@ app.post("/api/sessions/:id/end", exclusive(async (req, res, next) => {
 
 app.use((_req, res) => res.status(404).json({ error: "Not found." }));
 app.use((error, _req, res, _next) => {
+  if (error.status === 413) return res.status(413).json({error:"Please shorten your notes and try again."});
   if (error instanceof GeminiError) return res.status(error.status).json({ error: error.message });
   console.error("Request failed", error.code || error.name);
   res.status(500).json({ error: "Something went wrong. Please try again." });

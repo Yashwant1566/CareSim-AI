@@ -1,4 +1,20 @@
 *{box-sizing:border-box}
+.account-link{border-radius:28px;padding:12px 18px;font-size:14px;font-weight:650}
+.account-form{width:min(360px,calc(92vw - 62px));display:grid;gap:16px;overflow-wrap:anywhere}
+.account-form label{display:grid;gap:7px;font-size:14px;font-weight:600}
+.account-form input{font:400 16px "DM Sans Variable",sans-serif;width:100%;min-width:0;border:1px solid #779184;background:#fff;border-radius:12px;padding:14px;color:#243c32}
+.account-form .secret{position:relative}
+.secret input{padding-right:48px}
+.secret button.round{position:absolute;right:3px;top:3px;border:none;box-shadow:none;background:none}
+.account-form button[type=button]:last-child{font-size:14px;text-decoration:underline;text-underline-offset:4px}
+.account-form p{margin:12px 0 0}
+.history{margin-top:54px}
+.history h2{font-size:34px;margin-bottom:18px}
+.history button{width:100%;border-top:var(--line);padding:20px 0;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left}
+.history small{display:block;margin-top:6px}
+.history button:hover{background:#edf2e9}
+@media(max-width:1100px){.hero .topbar .progress-link{display:none}.hero .topbar nav{display:none}.hero .round.menu{display:grid}}
+@media(max-width:470px){.tools .account-link{padding:10px 12px;font-size:13px}.history button{font-size:13px}.history button span:nth-child(2){display:none}.history small{font-size:11px}}
 :root{font-family:"DM Sans Variable",sans-serif;color:#203b32;background:#f8f7f1;font-synthesis:none;--leaf:#38604e;--serif:"Fraunces Variable",Georgia,serif;--line:1px solid #314a3626;--shadow:0 8px 35px #342e1b17,inset 0 1px 1px #ffffff82}
 body,h1,h2,h3,p,figure{margin:0}
 body{overflow-x:hidden}
@@ -115,7 +131,7 @@ dialog::backdrop{background:#223b324d;backdrop-filter:blur(9px)}
 .mic[aria-pressed=true]{color:white;background:#874d39}
 .instruments .meter{gap:3px;max-width:65px}
 .instruments .meter i{width:2px}
-.phase-listening .meter:last-of-type{display:none}
+.phase-listening .meter:last-of-type{opacity:.45}
 .phase-listening .instruments,.phase-speaking .instruments{color:#2e624c}
 .disclosure{text-align:center;color:white;font-size:12px;text-shadow:0 1px 4px #10291f}
 .typebox{display:flex;width:min(465px,70vw);align-items:center;gap:8px;padding:8px 0 10px}
@@ -293,3 +309,26 @@ textarea{display:block;width:100%;border:var(--line);border-radius:14px;padding:
   .simulation{min-height:690px}
 }
 @media(max-height:605px) and (min-width:1060px){.simulation .caption{position:absolute;bottom:32%}}
+.live-room .client-portrait{display:block;height:100%;width:100%}
+.portrait-back-shape,.portrait-sun{fill:#bccdc0}
+.portrait-theo :is(.portrait-sun,.portrait-back-shape){fill:#e4d8b7}
+.portrait-neck{fill:#b98167}
+.portrait-body{fill:#496c60}
+.portrait-theo .portrait-body{fill:#9a7654}
+.portrait-hair,.portrait-fringe{fill:#302e2b}
+.portrait-face{fill:#cc9473}
+.portrait-theo .portrait-face{fill:#ddb28e}
+.portrait-eyes{fill:#28322f}
+.portrait-lid,.portrait-nose,.portrait-mouth,.portrait-ear,.portrait-detail{fill:none;stroke:#583d34;stroke-width:1.4;stroke-linecap:round}
+.portrait-ear,.portrait-nose{stroke:#a87762}
+.live-room .portrait-eyes,.case:is(:hover,:focus-visible) .portrait-eyes{transform-box:fill-box;transform-origin:center;animation:blink 4.4s infinite}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.04)}}
+.disclosure{background:#20362adb;padding:4px 10px;border-radius:9px}
+.dock{max-width:100%;overflow-wrap:anywhere}
+.interim{max-height:80px;overflow:auto}
+.caption p{overflow-wrap:anywhere}
+.simulation .caption{transition:opacity .2s}
+@media(max-width:1059px){
+  .simulation:has(.typebox,.warning,.interim) .resident{height:calc(100% - 160px)}
+  .simulation:has(.typebox,.warning,.interim) .caption p{max-height:9vh}
+}

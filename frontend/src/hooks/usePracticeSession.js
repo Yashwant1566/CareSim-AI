@@ -87,9 +87,10 @@ export default function usePracticeSession({ client, priorResponses, replaySessi
     setPending('review')
     setError('')
     try {
-      const feedback = live ? (await api.endSession(await getSessionId())).feedback : null
-      if (mounted.current) onFinish({ client, responses, notes, sessionId: sessionId.current, feedback,
-        skills: live ? feedback.skills : scriptedSkills(responses) })
+      const feedback = live ? (await api.endSession(await getSessionId(),notes)).feedback : null
+      const skills = live ? feedback.skills : scriptedSkills(responses)
+      if (!live) sessionId.current = (await api.saveGuided({clientId:client.id,responses,notes,skills})).id
+      if (mounted.current) onFinish({ client, responses, notes, sessionId: sessionId.current, feedback, skills })
     } catch (err) {
       if (mounted.current) setError(err.message)
     } finally {

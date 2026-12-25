@@ -3,8 +3,8 @@ import { createMargaret } from './margaret.js'
 
 export function mountStage(canvas, current) {
   const renderer=new T.WebGLRenderer({canvas,antialias:true,alpha:true,powerPreference:'low-power'})
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio,1.65))
   renderer.shadowMap.enabled=true
+  renderer.shadowMap.autoUpdate=false
   renderer.shadowMap.type=T.PCFShadowMap
   const scene=new T.Scene()
   const camera=new T.OrthographicCamera(-3,3,2,-2,.1,30)
@@ -22,7 +22,7 @@ export function mountStage(canvas, current) {
   scene.add(new T.HemisphereLight(0xfff9ef,0xffddc6,1.75),sun,rim)
   const pose=createMargaret(scene)
   const pointer={x:0,y:0}
-  let frame,last=0,time=0,visible=true
+  let frame,last=0,time=0,visible=true,lastShadow=-Infinity
   function draw(now) {
     cancelAnimationFrame(frame)
     if (!visible || document.hidden) return
@@ -32,6 +32,11 @@ export function mountStage(canvas, current) {
     last=now
     const pulse = beat?.current ? Math.exp(-Math.max(0,now-beat.current)/140) : 0
     pose({phase:still?'idle':phase,mood,time,dt:still?5:dt,pointer:still?{x:0,y:0}:pointer,beat:pulse,still})
+    // Shadow movement is subtle. Keep the facial animation at display speed.
+    if (still || now-lastShadow >= 65) {
+      renderer.shadowMap.needsUpdate=true
+      lastShadow=now
+    }
     renderer.render(scene,camera)
     if(!still && phase!=='paused') frame=requestAnimationFrame(draw)
   }
@@ -45,7 +50,8 @@ export function mountStage(canvas, current) {
     camera.top=1.922
     camera.bottom=camera.top-span
     camera.updateProjectionMatrix()
-    renderer.setSize(w,h,false)
+    const pixelRatio=Math.min(window.devicePixelRatio,1.65,Math.sqrt(1400000/(w*h)))
+    renderer.setDrawingBufferSize(w,h,pixelRatio)
     refresh()
   }
   function move(event) {

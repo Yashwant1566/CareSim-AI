@@ -9,6 +9,8 @@ import '@fontsource-variable/dm-sans'
 import '@fontsource-variable/fraunces/standard.css'
 import '@fontsource-variable/fraunces/standard-italic.css'
 import './care.css'
+import Account from './components/Account.jsx'
+import { api, setOwner } from './api.js'
 
 export default function App() {
   const [view, setView] = useState('home')
@@ -18,11 +20,49 @@ export default function App() {
   const [replay, setReplay] = useState(null)
   const reduce=useReducedMotion()
   const still=paused || reduce
-  const common={paused,still,toggle:()=>setPaused(p=>!p),home:()=>setView('home'),progress:()=>setView('progress')}
+  const [user,setUser]=useState(null)
+  const [intent,setIntent]=useState('')
+  const [checking,setChecking]=useState(true)
+  function switchAccount(next) {
+    setOwner(next?.id)
+    setUser(next)
+    setResult(null)
+    setReplay(null)
+    setView(next && ['session','progress'].includes(intent)?intent:'home')
+    setIntent('')
+    try { localStorage.setItem('care-account-change',String(Date.now())) } catch { /* Storage may be disabled. */ }
+  }
+  useEffect(()=>{
+    let active=true
+    function reset(expired) {
+      active=false
+      setChecking(false)
+      setOwner(null)
+      setUser(null)
+      setResult(null)
+      setReplay(null)
+      setView('home')
+      setIntent(expired?'expired':'')
+    }
+    const expire=()=>reset(true)
+    const otherTab=e=>{if(e.key==='care-account-change')window.location.reload()}
+    window.addEventListener('session-expired',expire)
+    window.addEventListener('storage',otherTab)
+    api.me().then(({user})=>{
+      if(active){setOwner(user?.id);setUser(user)}
+    }).catch(()=>{}).finally(()=>{if(active)setChecking(false)})
+    return ()=>{
+      active=false
+      window.removeEventListener('session-expired',expire)
+      window.removeEventListener('storage',otherTab)
+    }
+  },[])
+  const common={user,checking,account:()=>setIntent('account'),paused,still,toggle:()=>setPaused(p=>!p),home:()=>setView('home'),progress:()=>user?setView('progress'):setIntent('progress')}
   function start(selected=clients[0]) {
     setClient(selected)
     setReplay(null)
-    setView('session')
+    if(user)setView('session')
+    else setIntent('session')
   }
   useEffect(()=>{
     window.scrollTo(0,0)
@@ -30,7 +70,8 @@ export default function App() {
   },[view])
   return <MotionConfig reducedMotion={still?'always':'never'}>
     <div className={'care '+(still?'still':'')}>
-      <AnimatePresence mode="popLayout">
+      {intent && !checking && <Account user={user} signingIn={intent==='account'} expired={intent==='expired'} close={()=>setIntent('')} onChange={switchAccount}/>}
+      <AnimatePresence mode="popLayout" key={user?.id || 'public'}>
         <motion.main key={view} tabIndex={-1} initial={still?false:{opacity:0}} animate={{opacity:1}} exit={{opacity:0,pointerEvents:'none'}} transition={{duration:still?0:.42}}>
           {view==='home' && <Landing {...common} start={start}/>}
           {view==='session' && <Session {...common} client={client}
@@ -40,7 +81,7 @@ export default function App() {
             onFinish={data=>{setResult(data);setView('review')}}/>}
           {view==='review' && <Review {...common} result={result} restart={()=>start(result.client)}
             onReplay={index=>{setClient(result.client);setReplay(index);setView('session')}}/>}
-          {view==='progress' && <Progress {...common} result={result} review={()=>setView('review')} start={()=>start()}/>}
+          {view==='progress' && <Progress {...common} review={data=>{setResult(data);setView('review')}} start={()=>start()}/>}
         </motion.main>
       </AnimatePresence>
     </div>
