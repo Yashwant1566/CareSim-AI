@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, BookOpen, Headphones, Keyboard, MessagesSquare, Mic, Pause, Play, Send, Square, Volume2, VolumeX, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'framer-motion'
 import Room from './Room.jsx'
-import { Action, Brand, Dialog, IconButton, MotionControl } from './Controls.jsx'
+import { Action, Brand, Dialog, IconButton } from './Controls.jsx'
 import RapportThread from './RapportThread.jsx'
 import VoiceMeter from './VoiceMeter.jsx'
 import useSpeechRecognition from '../hooks/useSpeechRecognition.js'
@@ -34,7 +34,7 @@ function Records({ client, responses, notes, setNotes, tab, setTab, close, still
   </motion.aside>
 }
 
-export default function Session({client,initialNotes,home,paused,toggle,still,...props}) {
+export default function Session({client,initialNotes,home,still,...props}) {
   const [notes,setNotes]=useState(initialNotes)
   const [draft,setDraft]=useState('')
   const [typing,setTyping]=useState(false)
@@ -81,7 +81,7 @@ export default function Session({client,initialNotes,home,paused,toggle,still,..
     <header className="topbar">
       <Brand onClick={()=>pause('leave')}/>
       <div className="session-title glass"><span>{client.name} · {client.age}</span><Timer frozen={Boolean(modal)}/></div>
-      <div className="tools"><MotionControl paused={paused} toggle={toggle}/><IconButton label="Pause session" onClick={()=>pause('pause')}><Pause/></IconButton>
+      <div className="tools"><IconButton label="Pause session" onClick={()=>pause('pause')}><Pause/></IconButton>
         <button className="end" disabled={Boolean(pending) || mic.listening} onClick={()=>responses.length ? finish(notes) : pause('leave')}>{pending==='review'?'Reviewing…':'End session'}</button></div>
     </header>
     <div className="access glass">

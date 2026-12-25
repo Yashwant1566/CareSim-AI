@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { ArrowLeft, ArrowRight, ChartNoAxesColumn, RotateCcw } from 'lucide-react'
-import { Brand, Action, MotionControl } from './components/Controls.jsx'
+import { Brand, Action } from './components/Controls.jsx'
 import RapportThread from './components/RapportThread.jsx'
 
 function Scores({feedback, still}) {
@@ -14,13 +14,13 @@ function Scores({feedback, still}) {
   })}</div>
 }
 
-export default function Review({result,home,progress,onReplay,restart,paused,toggle,still}) {
+export default function Review({result,home,progress,onReplay,restart,still}) {
   const [index,select]=useState(0)
   const {client,responses,notes,feedback}=result
   const current=responses[index]
   const first=client.name.split(' ')[0]
   return <div className="report">
-    <header className="topbar"><Brand onClick={home}/><div className="tools"><MotionControl paused={paused} toggle={toggle}/><button className="progress-link glass" onClick={progress}><ChartNoAxesColumn size={18}/>My progress</button></div></header>
+    <header className="topbar"><Brand onClick={home}/><div className="tools"><button className="progress-link glass" onClick={progress}><ChartNoAxesColumn size={18}/>My progress</button></div></header>
     <section className="wrap">
       <div className="eyebrow">Session review · {client.name}</div>
       <h1>Time to <em>reflect.</em></h1>

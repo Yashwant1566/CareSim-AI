@@ -35,7 +35,7 @@ Choose **Begin Simulation** to register or **Sign in** for an existing account. 
 
 ## Practise with Margaret
 
-Choose **Begin Simulation** for Margaret or **Practice room** to browse the other fictional cases. The Three.js portrait reacts to listening, processing and browser speech playback. Word boundary events help time mouth movement where supported. The microphone meter uses the Web Audio API. A matching still portrait is available when WebGL is unavailable. The orbit control pauses visual motion, and the pause button pauses the session timer and opens the supervisor options.
+Choose **Begin Simulation** for Margaret or **Practice room** to browse the other fictional cases. The Three.js portrait reacts to listening, processing and browser speech playback. Word boundary events help time mouth movement where supported. The microphone meter uses the Web Audio API. A matching still portrait is available when WebGL is unavailable. The pause button pauses the session timer and opens the supervisor options.
 
 - Use fictional details only. The browser handles microphone recognition and speech playback, which depend on browser support and permissions. Speak, edit the transcript and send, or type directly. Use localhost or HTTPS for microphone access.
 - The first submission opens a server session. Gemini receives the text conversation, including previous exchanges, with each turn. Only the reply is spoken. Notes are saved with completed reviews and are excluded from Gemini requests.

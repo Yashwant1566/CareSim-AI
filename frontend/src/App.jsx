@@ -14,12 +14,11 @@ import { api, setOwner } from './api.js'
 
 export default function App() {
   const [view, setView] = useState('home')
-  const [paused, setPaused] = useState(false)
   const [client, setClient] = useState(clients[0])
   const [result, setResult] = useState(null)
   const [replay, setReplay] = useState(null)
   const reduce=useReducedMotion()
-  const still=paused || reduce
+  const still=Boolean(reduce)
   const [user,setUser]=useState(null)
   const [intent,setIntent]=useState('')
   const [checking,setChecking]=useState(true)
@@ -57,7 +56,7 @@ export default function App() {
       window.removeEventListener('storage',otherTab)
     }
   },[])
-  const common={user,checking,account:()=>setIntent('account'),paused,still,toggle:()=>setPaused(p=>!p),home:()=>setView('home'),progress:()=>user?setView('progress'):setIntent('progress')}
+  const common={user,checking,account:()=>setIntent('account'),still,home:()=>setView('home'),progress:()=>user?setView('progress'):setIntent('progress')}
   function start(selected=clients[0]) {
     setClient(selected)
     setReplay(null)

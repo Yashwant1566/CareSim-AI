@@ -3,7 +3,7 @@ import { api } from './api.js'
 import { clients } from './data/mockData.js'
 import { scriptedResponse } from './data/conversationEngine.js'
 import { ArrowRight } from 'lucide-react'
-import { Brand, Action, MotionControl } from './components/Controls.jsx'
+import { Brand, Action } from './components/Controls.jsx'
 import { skillLabels } from './data/mockData.js'
 import SkillPlant from './components/SkillPlant.jsx'
 
@@ -20,7 +20,7 @@ function restoredReview(session) {
     skills:session.guided?.skills || session.feedback.skills}
 }
 
-export default function Progress({home,review,start,paused,toggle,still,account}) {
+export default function Progress({home,review,start,still,account}) {
   const [history,setHistory]=useState([])
   const [loading,setLoading]=useState(true)
   const [error,setError]=useState('')
@@ -52,7 +52,7 @@ export default function Progress({home,review,start,paused,toggle,still,account}
       {error && <p role="alert">{error} <button onClick={()=>retry(n=>n+1)}>Retry</button></p>}
       {loading ? <p className="summary">Loading your progress…</p> : <>
       <p className="summary">{result?'Practice estimates from your latest conversation with '+resident(result)+'.':'Complete a conversation and review it to see how you used these four skills.'}</p>
-      <div className="garden">{skillLabels.map((skill,i)=><SkillPlant key={skill.key} skill={skill} index={i} score={result?.skills[skill.key]} paused={paused} reducedMotion={still}/>)}</div>
+      <div className="garden">{skillLabels.map((skill,i)=><SkillPlant key={skill.key} skill={skill} index={i} score={result?.skills[skill.key]} reducedMotion={still}/>)}</div>
       <div className="intro-actions"><Action still={still} onClick={result?()=>open(result.id):start}>{result?'Review conversation':'Begin Simulation'} <ArrowRight/></Action><button onClick={home}>Return home</button></div>
       {history.length>0 && <section className="history">
         <h2>Practice history</h2>
