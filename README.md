@@ -25,11 +25,11 @@ npm install
 npm run dev
 ```
 
-Open the URL printed by Vite, normally <http://localhost:5174>. The browser uses the current hostname and API port 3001. For a different address, set `VITE_API_URL` in `frontend/.env` including the `/api` suffix, and set `CLIENT_ORIGIN` in the backend for other origins. Restart the affected server after editing environment files. Use `npm run build` inside `frontend` for a production build.
+Open the URL printed by Vite, normally <http://localhost:5174>. The browser uses the current hostname and API port 3001. For a different address, set `VITE_API_URL` in `frontend/.env` to the backend origin or its `/api` URL, and set `CLIENT_ORIGIN` in the backend for other origins. The frontend adds `/api` when it is missing. In production (including Render), set `VITE_API_URL` in the frontend service's build environment to the backend origin, for example `https://<backend-host>/api`; Vite embeds it at build time, so rebuild and redeploy the frontend after changing it. Use `npm run build` inside `frontend` for a production build.
 
 ## Accounts and progress
 
-Choose **Begin Simulation** to register or **Sign in** for an existing account. Use an email address and a password of 12–256 characters. The API stores salted scrypt password hashes and issues a seven-day HttpOnly cookie. **Account → Sign out** revokes the current login. Use the same hostname for Vite and Express, and set `NODE_ENV=production` with HTTPS for secure cookies in deployment.
+Choose **Begin Simulation** to register or **Sign in** for an existing account. Use an email address and a password of 12–256 characters. The API stores salted scrypt password hashes and issues a seven-day HttpOnly cookie. **Account → Sign out** revokes the current login. For separate frontend and API origins, set `CLIENT_ORIGIN` to the exact frontend origin. Production cookies use `SameSite=None; Secure`, so set `NODE_ENV=production` and serve the API over HTTPS. Browsers that block third-party cookies may still require serving the frontend and API from the same site.
 
 **My progress** shows your most recent skills and completed sessions. Select a session to revisit the dialogue, notes and review. Guided exercises use local estimates. Pre-account sessions are kept without an owner and excluded from account history.
 

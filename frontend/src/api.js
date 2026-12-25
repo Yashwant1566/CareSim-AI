@@ -1,4 +1,6 @@
-const API_URL = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:3001/api`
+const configuredApiRoot = import.meta.env.VITE_API_URL?.replace(/\/+$/, '')
+  || `${window.location.protocol}//${window.location.hostname}:3001`
+const API_URL = configuredApiRoot.endsWith('/api') ? configuredApiRoot : `${configuredApiRoot}/api`
 
 let owner
 export function setOwner(id) { owner = id }

@@ -1,6 +1,6 @@
 # CareSim AI frontend
 
-Follow the [project setup](../README.md) to configure PostgreSQL, Gemini and the Express API. Keep the Gemini key in `backend/.env`. The only frontend environment setting is `VITE_API_URL`, which defaults to the current host on port 3001 with path `/api`.
+Follow the [project setup](../README.md) to configure PostgreSQL, Gemini and the Express API. Keep the Gemini key in `backend/.env`. The only frontend environment setting is `VITE_API_URL`, which defaults to the current host on port 3001 with path `/api`. Set it to your backend origin or a URL ending in `/api`; the client adds the suffix if needed. In production, set it in the frontend build environment and rebuild/redeploy after changing it.
 
 From this directory run `npm install`, then `npm run dev`. Run `npm run build` for the production bundle.
 
